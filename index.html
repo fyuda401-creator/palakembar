@@ -315,6 +315,36 @@
                         <canvas id="mainFinancialChart"></canvas>
                     </div>
                 </div>
+
+                <!-- Rekap Total Orderan Semua Sales Per Hari & Jumlah Setorannya -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                    <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-800">Rekap Total Orderan Semua Sales Per Hari & Jumlah Setorannya</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Akumulasi harian seluruh orderan/tagihan sales beserta total setoran yang masuk</p>
+                        </div>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 self-start">
+                            <i class="fa-solid fa-calendar-check"></i> Rekap Harian
+                        </span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                                    <th class="py-3.5 px-6 font-semibold">Tanggal</th>
+                                    <th class="py-3.5 px-4 font-semibold text-center">Jumlah Orderan Sales</th>
+                                    <th class="py-3.5 px-4 font-semibold text-right">Total Orderan Semua Sales</th>
+                                    <th class="py-3.5 px-4 font-semibold text-right">Jumlah Setoran Masuk</th>
+                                    <th class="py-3.5 px-4 font-semibold text-right">Sisa Kurang Setor</th>
+                                    <th class="py-3.5 px-6 font-semibold text-center">Status Harian</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dailySalesRecapBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </section>
 
             <!-- ==================== TAB 2: SETORAN & BILLING SALES ==================== -->
@@ -343,6 +373,34 @@
                     <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
                         <p class="text-xs font-bold text-slate-500 uppercase">Total Kurang / Belum Lunas</p>
                         <p id="billSumRemaining" class="text-xl font-extrabold text-rose-600 mt-1">Rp 0</p>
+                    </div>
+                </div>
+
+                <!-- Rekap Harian Orderan & Setoran Semua Sales di Halaman Billing -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                    <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-800">Total Orderan Semua Sales Per Hari & Jumlah Setorannya</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Ringkasan total orderan dan setoran seluruh sales dikelompokkan berdasarkan tanggal</p>
+                        </div>
+                        <span class="text-xs font-semibold text-amber-700 bg-amber-50 px-3 py-1 rounded-full self-start">Otomatis Per Hari</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                                    <th class="py-3 px-6 font-semibold">Tanggal</th>
+                                    <th class="py-3 px-4 font-semibold text-center">Jumlah Orderan Sales</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Total Orderan Semua Sales</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Jumlah Setoran Masuk</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Sisa Kurang Setor</th>
+                                    <th class="py-3 px-6 font-semibold text-center">Status Harian</th>
+                                </tr>
+                            </thead>
+                            <tbody id="billingDailyRecapBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 
@@ -1201,6 +1259,84 @@
             return { totalIncomePaid, totalTagihanAll, totalRemainingAll, unpaidCount, totalExpense, netDiff, filteredBillingsCount };
         }
 
+        function computeDailySalesRecap(filterDate = '') {
+            const dailyMap = {};
+
+            appState.billings.forEach(b => {
+                if (filterDate && b.date !== filterDate) return;
+                if (!dailyMap[b.date]) {
+                    dailyMap[b.date] = {
+                        date: b.date,
+                        orderCount: 0,
+                        salesSet: new Set(),
+                        totalOrder: 0,
+                        totalSetoran: 0,
+                        totalRemaining: 0
+                    };
+                }
+                const calc = getBillingCalculated(b);
+                dailyMap[b.date].orderCount += 1;
+                dailyMap[b.date].salesSet.add(b.salesId);
+                dailyMap[b.date].totalOrder += calc.totalTagihan;
+                dailyMap[b.date].totalSetoran += calc.amountPaid;
+                dailyMap[b.date].totalRemaining += calc.remaining;
+            });
+
+            return Object.values(dailyMap)
+                .map(item => ({
+                    ...item,
+                    uniqueSalesCount: item.salesSet.size
+                }))
+                .sort((a, b) => b.date.localeCompare(a.date));
+        }
+
+        function renderDailySalesRecapRows(targetElementId, filterDate = '') {
+            const tbody = document.getElementById(targetElementId);
+            if (!tbody) return;
+
+            const dailyList = computeDailySalesRecap(filterDate);
+            if (dailyList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-7 text-center text-slate-400">Belum ada data orderan & setoran sales pada periode ini.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = dailyList.map(day => {
+                const isAllLunas = day.totalRemaining === 0;
+                const statusBadge = isAllLunas
+                    ? `<span class="inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">Lunas Semua</span>`
+                    : `<span class="inline-block text-xs font-bold px-3 py-1 rounded-full bg-rose-100 text-rose-800">Ada Kurang Setor</span>`;
+
+                const totalOrderCol = isAdmin()
+                    ? `<span class="font-extrabold text-slate-900">${formatRupiah(day.totalOrder)}</span>`
+                    : `<span class="text-slate-400 font-mono text-xs">***</span>`;
+
+                const totalSetoranCol = isAdmin()
+                    ? `<span class="font-extrabold text-emerald-600">${formatRupiah(day.totalSetoran)}</span>`
+                    : `<span class="text-slate-400 font-mono text-xs">***</span>`;
+
+                const remainingCol = isAdmin()
+                    ? (day.totalRemaining > 0
+                        ? `<span class="font-extrabold text-rose-600">${formatRupiah(day.totalRemaining)}</span>`
+                        : `<span class="text-slate-400 text-xs">Rp 0</span>`)
+                    : `<span class="text-slate-400 font-mono text-xs">***</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-6 font-bold text-slate-800">${formatDateIndo(day.date)}</td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-800">
+                                ${day.orderCount} Orderan (${day.uniqueSalesCount} Sales)
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-right">${totalOrderCol}</td>
+                        <td class="py-3.5 px-4 text-right">${totalSetoranCol}</td>
+                        <td class="py-3.5 px-4 text-right">${remainingCol}</td>
+                        <td class="py-3.5 px-6 text-center">${statusBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
         // ==================== 5. RENDER DASHBOARD & GRAFIK ====================
         function renderDashboard() {
             const selectedDate = document.getElementById('dashboardDateFilter').value;
@@ -1241,6 +1377,7 @@
             }
 
             renderFinancialChart(selectedDate);
+            renderDailySalesRecapRows('dailySalesRecapBody', selectedDate);
         }
 
         function renderFinancialChart(selectedDate = '') {
@@ -1396,6 +1533,9 @@
                 summaryCards.classList.add('hidden');
             }
 
+            const dateFilter = document.getElementById('billingDateFilter').value;
+            renderDailySalesRecapRows('billingDailyRecapBody', dateFilter);
+
             // Isi dropdown filter sales
             const salesFilterEl = document.getElementById('billingSalesFilter');
             const currentSalesFilter = salesFilterEl.value;
@@ -1405,7 +1545,6 @@
 
             const search = document.getElementById('billingSearchInput').value.toLowerCase();
             const statusFilter = document.getElementById('billingStatusFilter').value;
-            const dateFilter = document.getElementById('billingDateFilter').value;
 
             const filtered = appState.billings.filter(b => {
                 const sales = appState.sales.find(s => s.id === b.salesId);
