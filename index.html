@@ -1057,9 +1057,7 @@
 
         function canEditStock() {
             return appState.currentUser && (appState.currentUser.role === 'admin' || appState.currentUser.role === 'user2');
-        }
-
-        function handleLogin(e) {
+                async function handleLogin(e) {
             e.preventDefault();
             const usernameInput = document.getElementById('loginUsername').value.trim();
             const passwordInput = document.getElementById('loginPassword').value;
@@ -1075,14 +1073,26 @@
                 return;
             }
 
-            errorBox.classList.add('hidden');
-            appState.currentUser = user;
-            sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(user));
-            renderAppShell();
-            showToast(`Selamat datang, ${user.fullName}!`);
+            try {
+                if (typeof window.firebaseLogin === 'function') {
+                    await window.firebaseLogin(usernameInput, passwordInput);
+                }
+                errorBox.classList.add('hidden');
+                appState.currentUser = user;
+                sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(user));
+                renderAppShell();
+                showToast(`Selamat datang, ${user.fullName}!`);
+            } catch (err) {
+                console.error(err);
+                errorBox.classList.remove('hidden');
+                document.getElementById('loginErrorText').textContent = 'Gagal autentikasi ke Firebase. Pastikan akun sudah dibuat di Authentication.';
+            }
         }
 
         function handleLogout() {
+            if (typeof window.firebaseLogout === 'function') {
+                window.firebaseLogout();
+            }
             appState.currentUser = null;
             sessionStorage.removeItem(STORAGE_KEYS.SESSION);
             document.getElementById('loginForm').reset();
@@ -2284,11 +2294,11 @@
             document.getElementById('btnResetDemoData').addEventListener('click', resetDemoData);
         });
     </script>
-
-    <!-- ==================== SINKRONISASI REAL-TIME FIREBASE ==================== -->
+    <!-- ==================== SINKRONISASI REAL-TIME FIREBASE + AUTH ==================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
         import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyAnhExVacc2ERdrCmZ7UimMr4t4BUo2LTI",
@@ -2303,53 +2313,60 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
+        const auth = getAuth(app);
         const dataRef = ref(db, "palakembar_data");
 
-        // Fungsi global untuk mendorong perubahan ke Firebase
         window.pushToFirebase = function (payload) {
+            if (!auth.currentUser) return;
             set(dataRef, payload).catch((err) => {
                 console.error("Gagal sinkron ke Firebase:", err);
-                if (typeof showToast === "function") {
-                    showToast("Gagal sinkron ke server Firebase!", "error");
-                }
+                if (typeof showToast === "function") showToast("Gagal sinkron ke server Firebase!", "error");
             });
         };
 
-        // Pantau perubahan real-time dari perangkat lain (HP / laptop)
-        onValue(dataRef, (snapshot) => {
-            const cloudData = snapshot.val();
+        window.firebaseLogin = async function (username, password) {
+            const email = username.includes("@") ? username : `${username.toLowerCase()}@palakembar.local`;
+            return await signInWithEmailAndPassword(auth, email, password);
+        };
 
-            // Jika database Firebase masih kosong, upload data awal dari browser ini
-            if (!cloudData) {
-                window.pushToFirebase({
-                    users: appState.users,
-                    sales: appState.sales,
-                    billings: appState.billings,
-                    stockLogs: appState.stockLogs
-                });
-                return;
-            }
+        window.firebaseLogout = async function () {
+            return await signOut(auth);
+        };
 
-            // Sinkronkan ke appState
-            if (Array.isArray(cloudData.users) && cloudData.users.length > 0) {
-                appState.users = cloudData.users;
-            }
-            appState.sales = Array.isArray(cloudData.sales) ? cloudData.sales : [];
-            appState.billings = Array.isArray(cloudData.billings) ? cloudData.billings : [];
-            appState.stockLogs = Array.isArray(cloudData.stockLogs) ? cloudData.stockLogs : [];
+        onAuthStateChanged(auth, (fbUser) => {
+            if (!fbUser) return;
 
-            // Simpan cadangan ke localStorage
-            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(appState.users));
-            localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(appState.sales));
-            localStorage.setItem(STORAGE_KEYS.BILLINGS, JSON.stringify(appState.billings));
-            localStorage.setItem(STORAGE_KEYS.STOCK_LOGS, JSON.stringify(appState.stockLogs));
+            onValue(dataRef, (snapshot) => {
+                const cloudData = snapshot.val();
 
-            // Jika user sedang login, perbarui tampilan otomatis tanpa perlu refresh
-            if (appState.currentUser && typeof refreshCurrentView === "function") {
-                refreshCurrentView();
-            }
-        }, (error) => {
-            console.error("Koneksi Firebase Realtime Database bermasalah:", error);
+                if (!cloudData) {
+                    window.pushToFirebase({
+                        users: appState.users,
+                        sales: appState.sales,
+                        billings: appState.billings,
+                        stockLogs: appState.stockLogs
+                    });
+                    return;
+                }
+
+                if (Array.isArray(cloudData.users) && cloudData.users.length > 0) {
+                    appState.users = cloudData.users;
+                }
+                appState.sales = Array.isArray(cloudData.sales) ? cloudData.sales : [];
+                appState.billings = Array.isArray(cloudData.billings) ? cloudData.billings : [];
+                appState.stockLogs = Array.isArray(cloudData.stockLogs) ? cloudData.stockLogs : [];
+
+                localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(appState.users));
+                localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(appState.sales));
+                localStorage.setItem(STORAGE_KEYS.BILLINGS, JSON.stringify(appState.billings));
+                localStorage.setItem(STORAGE_KEYS.STOCK_LOGS, JSON.stringify(appState.stockLogs));
+
+                if (appState.currentUser && typeof refreshCurrentView === "function") {
+                    refreshCurrentView();
+                }
+            }, (error) => {
+                console.error("Koneksi Firebase Realtime Database bermasalah:", error);
+            });
         });
     </script>
 </body>
