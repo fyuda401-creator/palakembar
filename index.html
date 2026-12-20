@@ -1057,6 +1057,7 @@
 
         function canEditStock() {
             return appState.currentUser && (appState.currentUser.role === 'admin' || appState.currentUser.role === 'user2');
+            }
                 async function handleLogin(e) {
             e.preventDefault();
             const usernameInput = document.getElementById('loginUsername').value.trim();
