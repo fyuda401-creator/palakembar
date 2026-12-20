@@ -70,7 +70,6 @@
                 <div class="absolute -top-10 -right-10 w-32 h-32 bg-white/10 rounded-full"></div>
                 <div class="absolute -bottom-8 -left-8 w-24 h-24 bg-white/10 rounded-full"></div>
                 <div class="w-16 h-16 bg-white text-amber-600 rounded-2xl shadow-md flex items-center justify-center mx-auto mb-4 text-3xl">
-                    <i class="fa-solid fa-donut"></i>
                     <!-- SVG Donat Kustom -->
                     <svg class="w-10 h-10 text-amber-600" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <circle cx="32" cy="32" r="26" fill="#F59E0B" stroke="#B45309" stroke-width="3"/>
@@ -1000,6 +999,16 @@
             localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(appState.sales));
             localStorage.setItem(STORAGE_KEYS.BILLINGS, JSON.stringify(appState.billings));
             localStorage.setItem(STORAGE_KEYS.STOCK_LOGS, JSON.stringify(appState.stockLogs));
+
+            // Kirim otomatis ke Firebase Realtime Database
+            if (typeof window.pushToFirebase === 'function') {
+                window.pushToFirebase({
+                    users: appState.users,
+                    sales: appState.sales,
+                    billings: appState.billings,
+                    stockLogs: appState.stockLogs
+                });
+            }
         }
 
         function formatRupiah(amount) {
@@ -1204,7 +1213,6 @@
         }
 
         function computeStockLogsWithRunningBalance() {
-            // Urutkan kronologis dari terlama ke terbaru untuk menghitung sisa stok saat transaksi terjadi
             const chronological = [...appState.stockLogs].sort((a, b) => {
                 const dtA = `${a.date} ${a.time || '00:00'}`;
                 const dtB = `${b.date} ${b.time || '00:00'}`;
@@ -1226,7 +1234,6 @@
                 };
             });
 
-            // Kembalikan urutan terbaru di atas untuk tampilan tabel riwayat
             return enriched.reverse();
         }
 
@@ -1343,7 +1350,6 @@
             const metrics = computeFinancialMetrics(selectedDate);
             const periodLabel = selectedDate ? formatDateIndo(selectedDate) : 'Semua Tanggal';
 
-            // KPI 1: Pemasukan (Admin) vs Status Transaksi Setoran (User 1 & User 2)
             if (isAdmin()) {
                 document.getElementById('kpi1Label').textContent = `Total Pemasukan (${periodLabel})`;
                 document.getElementById('kpi1Icon').className = 'fa-solid fa-wallet text-lg';
@@ -1358,11 +1364,9 @@
                 document.getElementById('kpi1Sub').innerHTML = `<i class="fa-solid fa-lock text-amber-600"></i><span>Nominal pemasukan disembunyikan</span>`;
             }
 
-            // KPI 2: Total Pengeluaran Belanja (Semua role dapat melihat pengeluaran belanja)
             document.getElementById('kpi2Value').textContent = formatRupiah(metrics.totalExpense);
             document.getElementById('kpi2Sub').innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-rose-500"></span><span>Belanja bahan (${periodLabel})</span>`;
 
-            // KPI 3: Selisih (Admin) vs Terkunci (User 1 & User 2)
             if (isAdmin()) {
                 document.getElementById('kpi3Label').textContent = `Selisih (${periodLabel})`;
                 document.getElementById('kpi3Icon').className = 'fa-solid fa-scale-balanced text-lg';
@@ -1386,7 +1390,6 @@
                 appState.chartInstance.destroy();
             }
 
-            // Kumpulkan tanggal sesuai filter atau 7 tanggal terakhir
             let sortedDates = [];
             if (selectedDate) {
                 sortedDates = [selectedDate];
@@ -1469,7 +1472,6 @@
                     }
                 });
             } else {
-                // USER 1 & USER 2: Grafik Pengeluaran Belanja & Volume Box (Tanpa Pemasukan Rupiah!)
                 document.getElementById('chartTitle').textContent = 'Grafik Pengeluaran Belanja Bahan Baku';
                 document.getElementById('chartSubtitle').textContent = 'Monitoring biaya belanja stok harian (Nominal pemasukan disensor)';
                 document.getElementById('chartBadge').innerHTML = '<i class="fa-solid fa-lock"></i> Mode Terbatas';
@@ -1522,7 +1524,6 @@
             const tbody = document.getElementById('billingTableBody');
             const metrics = computeFinancialMetrics();
 
-            // Kartu ringkasan tagihan di atas tabel (hanya untuk Admin)
             const summaryCards = document.getElementById('billingAdminSummaryCards');
             if (isAdmin()) {
                 summaryCards.classList.remove('hidden');
@@ -1536,7 +1537,6 @@
             const dateFilter = document.getElementById('billingDateFilter').value;
             renderDailySalesRecapRows('billingDailyRecapBody', dateFilter);
 
-            // Isi dropdown filter sales
             const salesFilterEl = document.getElementById('billingSalesFilter');
             const currentSalesFilter = salesFilterEl.value;
             salesFilterEl.innerHTML = `<option value="ALL">Semua Sales</option>` +
@@ -1573,7 +1573,6 @@
                     ? 'bg-rose-100 text-rose-800'
                     : 'bg-emerald-100 text-emerald-800';
 
-                // Sensor nominal rupiah untuk User 1 & User 2
                 const totalCol = isAdmin()
                     ? `<span class="font-bold text-slate-900">${formatRupiah(calc.totalTagihan)}</span>`
                     : `<span class="text-slate-400 font-mono text-xs">***</span>`;
@@ -1718,7 +1717,6 @@
             refreshCurrentView();
         }
 
-        // Fitur Pelunasan / Bayar Sisa dari Hari Sebelumnya
         function openSettleBillingModal(id) {
             if (!isAdmin()) return;
             const b = appState.billings.find(item => item.id === id);
@@ -1789,7 +1787,6 @@
             document.getElementById('recStatus').textContent = calc.status.toUpperCase();
             document.getElementById('recNote').textContent = b.paymentNote || '-';
 
-            // Sensor nominal Rupiah pada nota jika diakses oleh User 1 / User 2
             document.getElementById('recTotal').textContent = isAdmin() ? formatRupiah(calc.totalTagihan) : 'Akses Terbatas';
             document.getElementById('recPaid').textContent = isAdmin() ? formatRupiah(calc.amountPaid) : 'Akses Terbatas';
             document.getElementById('recRemaining').textContent = isAdmin() ? formatRupiah(calc.remaining) : 'Akses Terbatas';
@@ -1798,7 +1795,7 @@
             openModal('receiptModal');
         }
 
-        // ==================== 7. MODUL DAFTAR NAMA SALES (HANYA NAMA SALES) ====================
+        // ==================== 7. MODUL DAFTAR NAMA SALES ====================
         function renderSalesCards() {
             const grid = document.getElementById('salesCardsGrid');
             if (appState.sales.length === 0) {
@@ -1883,7 +1880,6 @@
             const historyBody = document.getElementById('stockHistoryTableBody');
             const summaryList = computeStockSummary();
 
-            // Tabel Ringkasan Master Stok Saat Ini
             if (summaryList.length === 0) {
                 summaryBody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data stok bahan.</td></tr>`;
             } else {
@@ -1906,7 +1902,6 @@
                 }).join('');
             }
 
-            // Tabel Riwayat History Stok Barang (Log Kronologis dengan Sisa Stok Saat Itu)
             const filterType = document.getElementById('stockLogFilter').value;
             const searchQuery = document.getElementById('stockSearchInput').value.toLowerCase();
             const dateFilter = document.getElementById('stockDateFilter').value;
@@ -1919,7 +1914,6 @@
                 return matchType && matchSearch && matchDate;
             });
 
-            // Sembunyikan kolom aksi untuk User 1 (Read-only)
             document.querySelectorAll('.stock-action-col').forEach(el => {
                 el.classList.toggle('hidden', !canEditStock());
             });
@@ -2187,12 +2181,10 @@
 
         function resetDemoData() {
             if (!isAdmin()) return;
-            localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(DEFAULT_SALES));
-            localStorage.setItem(STORAGE_KEYS.BILLINGS, JSON.stringify(DEFAULT_BILLINGS));
-            localStorage.setItem(STORAGE_KEYS.STOCK_LOGS, JSON.stringify(DEFAULT_STOCK_LOGS));
             appState.sales = JSON.parse(JSON.stringify(DEFAULT_SALES));
             appState.billings = JSON.parse(JSON.stringify(DEFAULT_BILLINGS));
             appState.stockLogs = JSON.parse(JSON.stringify(DEFAULT_STOCK_LOGS));
+            saveAllData();
             refreshCurrentView();
             showToast('Data operasional berhasil direset ke kondisi awal.');
         }
@@ -2290,6 +2282,74 @@
             document.getElementById('btnOpenUserModal').addEventListener('click', openNewUserModal);
             document.getElementById('userForm').addEventListener('submit', saveUserForm);
             document.getElementById('btnResetDemoData').addEventListener('click', resetDemoData);
+        });
+    </script>
+
+    <!-- ==================== SINKRONISASI REAL-TIME FIREBASE ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAnhExVacc2ERdrCmZ7UimMr4t4BUo2LTI",
+            authDomain: "palakembar-donuts.firebaseapp.com",
+            databaseURL: "https://palakembar-donuts-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "palakembar-donuts",
+            storageBucket: "palakembar-donuts.firebasestorage.app",
+            messagingSenderId: "1075684629866",
+            appId: "1:1075684629866:web:1a21357ce10ac7a846d913",
+            measurementId: "G-J8VXECW9XF"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const dataRef = ref(db, "palakembar_data");
+
+        // Fungsi global untuk mendorong perubahan ke Firebase
+        window.pushToFirebase = function (payload) {
+            set(dataRef, payload).catch((err) => {
+                console.error("Gagal sinkron ke Firebase:", err);
+                if (typeof showToast === "function") {
+                    showToast("Gagal sinkron ke server Firebase!", "error");
+                }
+            });
+        };
+
+        // Pantau perubahan real-time dari perangkat lain (HP / laptop)
+        onValue(dataRef, (snapshot) => {
+            const cloudData = snapshot.val();
+
+            // Jika database Firebase masih kosong, upload data awal dari browser ini
+            if (!cloudData) {
+                window.pushToFirebase({
+                    users: appState.users,
+                    sales: appState.sales,
+                    billings: appState.billings,
+                    stockLogs: appState.stockLogs
+                });
+                return;
+            }
+
+            // Sinkronkan ke appState
+            if (Array.isArray(cloudData.users) && cloudData.users.length > 0) {
+                appState.users = cloudData.users;
+            }
+            appState.sales = Array.isArray(cloudData.sales) ? cloudData.sales : [];
+            appState.billings = Array.isArray(cloudData.billings) ? cloudData.billings : [];
+            appState.stockLogs = Array.isArray(cloudData.stockLogs) ? cloudData.stockLogs : [];
+
+            // Simpan cadangan ke localStorage
+            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(appState.users));
+            localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(appState.sales));
+            localStorage.setItem(STORAGE_KEYS.BILLINGS, JSON.stringify(appState.billings));
+            localStorage.setItem(STORAGE_KEYS.STOCK_LOGS, JSON.stringify(appState.stockLogs));
+
+            // Jika user sedang login, perbarui tampilan otomatis tanpa perlu refresh
+            if (appState.currentUser && typeof refreshCurrentView === "function") {
+                refreshCurrentView();
+            }
+        }, (error) => {
+            console.error("Koneksi Firebase Realtime Database bermasalah:", error);
         });
     </script>
 </body>
