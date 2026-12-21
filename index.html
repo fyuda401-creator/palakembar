@@ -623,7 +623,17 @@
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Tanggal Setoran</label>
                     <input type="date" id="billingDate" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none">
                 </div>
-
+                                <!-- TAMBAHAN BARU: Jumlah Orderan & Harga per Box -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Jumlah Orderan (Box)</label>
+                        <input type="number" id="billingOrderQty" min="0" oninput="autoCalcBillingTotal()" placeholder="Contoh: 20" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Harga per Box (Rp)</label>
+                        <input type="number" id="billingPricePerBox" min="0" oninput="autoCalcBillingTotal()" placeholder="Contoh: 25000" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                    </div>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Total Tagihan Manual (Rp)</label>
@@ -2198,6 +2208,23 @@
             refreshCurrentView();
             showToast('Data operasional berhasil direset ke kondisi awal.');
         }
+                // ==================== 10. MODAL & EVENT LISTENERS ====================
+        function autoCalcBillingTotal() {
+            const qty = parseFloat(document.getElementById('billingOrderQty').value) || 0;
+            const price = parseFloat(document.getElementById('billingPricePerBox').value) || 0;
+            const totalInput = document.getElementById('billingTotalManual');
+            if (qty > 0 && price > 0) {
+                totalInput.value = qty * price;
+                totalInput.dispatchEvent(new Event('input'));
+            }
+        }
+
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
 
         // ==================== 10. MODAL & EVENT LISTENERS ====================
         function openModal(id) {
