@@ -1723,6 +1723,8 @@
                 id: id || 'PK-' + Date.now().toString().slice(-5),
                 salesId: document.getElementById('billingSalesId').value,
                 date: dateVal,
+                orderQty,
+                pricePerBox,
                 totalTagihan,
                 amountPaid,
                 lastPaymentDate: existing ? existing.lastPaymentDate : dateVal,
