@@ -1707,6 +1707,8 @@
             if (!isAdmin()) return;
             const id = document.getElementById('billingId').value;
             const dateVal = document.getElementById('billingDate').value;
+            const orderQty = Number(document.getElementById('billingOrderQty').value) || 0;
+            const pricePerBox = Number(document.getElementById('billingPricePerBox').value) || 0;
             const totalTagihan = Number(document.getElementById('billingTotalManual').value) || 0;
             const amountPaid = Number(document.getElementById('billingAmountPaid').value) || 0;
             const noteVal = document.getElementById('billingNote').value.trim();
